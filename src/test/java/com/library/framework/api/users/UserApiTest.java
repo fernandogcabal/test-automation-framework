@@ -3,7 +3,6 @@ package com.library.framework.api.users;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 import com.library.framework.api.AuthenticatedApiTest;
 import com.library.framework.config.ConfigManager;
@@ -11,23 +10,51 @@ import com.library.framework.models.dto.auth.AuthRequestRecord;
 import com.library.framework.models.dto.users.UserRegisterRequestRecord;
 import com.library.framework.models.dto.users.UserUpdateRequestRecord;
 import io.restassured.response.Response;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 public class UserApiTest extends AuthenticatedApiTest {
 
-    @Test(groups = "api")
-    public void shouldRejectRegistrationWithEmptyUsername() {
-        UserRegisterRequestRecord invalidPayload =
-                new UserRegisterRequestRecord(
-                        "",
-                        "invalid-registration@example.test",
-                        "TestPassword123!");
+    // Each case breaks exactly one rule in the backend's ValidationUtil; the other
+    // fields are valid and unique, so the case is rejected only for that one reason.
+    @DataProvider(name = "invalidRegistrations")
+    public Object[][] invalidRegistrations() {
+        String suffix = Long.toString(System.nanoTime());
+        String validUsername = "invalid_reg_" + suffix;
+        String validEmail = "invalid-reg+" + suffix + "@example.test";
+        String validPassword = "TestPassword123!";
 
+        return new Object[][] {
+                {"missing username", new UserRegisterRequestRecord(null, validEmail, validPassword)},
+                {"empty username", new UserRegisterRequestRecord("", validEmail, validPassword)},
+                {"username too short", new UserRegisterRequestRecord("ab", validEmail, validPassword)},
+                {"username too long", new UserRegisterRequestRecord("a".repeat(51), validEmail, validPassword)},
+                {"username with invalid characters",
+                        new UserRegisterRequestRecord("bad user!", validEmail, validPassword)},
+                {"missing email", new UserRegisterRequestRecord(validUsername, null, validPassword)},
+                {"empty email", new UserRegisterRequestRecord(validUsername, "", validPassword)},
+                {"invalid email format",
+                        new UserRegisterRequestRecord(validUsername, "not-an-email", validPassword)},
+                {"missing password", new UserRegisterRequestRecord(validUsername, validEmail, null)},
+                {"empty password", new UserRegisterRequestRecord(validUsername, validEmail, "")},
+                {"password too short", new UserRegisterRequestRecord(validUsername, validEmail, "Ab1!")},
+                {"password without uppercase",
+                        new UserRegisterRequestRecord(validUsername, validEmail, "testpassword123!")},
+                {"password without digit",
+                        new UserRegisterRequestRecord(validUsername, validEmail, "TestPassword!")}
+        };
+    }
+
+    @Test(groups = "api", dataProvider = "invalidRegistrations")
+    public void shouldRejectRegistrationWithInvalidData(
+            String description, UserRegisterRequestRecord invalidPayload) {
         Response response = client.post("/api/users", invalidPayload);
-        assertTrue(
-                response.statusCode() >= 400,
-                "Expected invalid registration to be rejected, but got HTTP "
-                        + response.statusCode() + ": " + response.asString());
+
+        assertEquals(
+                response.statusCode(),
+                400,
+                "Expected registration with " + description + " to be rejected: "
+                        + response.asString());
     }
 
     @Test(groups = "api")
