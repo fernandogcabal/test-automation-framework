@@ -47,6 +47,19 @@ public class UserApiTest extends AuthenticatedApiTest {
     }
 
     @Test(groups = "api")
+    public void shouldNotLoginUser(){
+        String username = "PelotuHuevoDuro";
+        String password = "yayita.condorito";
+
+        Response loginResponse =
+                client.post("/api/users/login", new AuthRequestRecord(username, password));
+
+        assertEquals(loginResponse.statusCode(),
+                401,
+                "Login failed with HTTP " + loginResponse.statusCode());
+    }
+
+    @Test(groups = "api")
     public void shouldGetCurrentUser() {
         Response userResponse = client.get("/api/users/me");
         assertEquals(

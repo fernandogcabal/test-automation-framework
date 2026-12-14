@@ -9,6 +9,7 @@
         <classes>
             <class name="com.library.framework.api.books.BookApiTest"/>
             <class name="com.library.framework.api.users.UserApiTest"/>
+            <class name="com.library.framework.api.auth.AuthApiTest"/>
         </classes>
     </test>
 </suite>
